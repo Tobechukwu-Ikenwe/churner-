@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>git-audit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Berkeley+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #0d0f0f;
+  --surface:  #141717;
+  --border:   #222828;
+  --border2:  #2e3535;
+  --green:    #4ade80;
+  --green-dim:#1a4a2e;
+  --amber:    #fbbf24;
+  --red:      #f87171;
+  --text:     #e2e8e8;
+  --muted:    #5a6868;
+  --mono:     'Berkeley Mono', monospace;
+  --sans:     'DM Sans', sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ── header ── */
+header {
+  border-bottom: 1px solid var(--border);
+  padding: 20px 40px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.logo {
+  font-family: var(--mono);
+  font-size: 18px;
+  color: var(--green);
+  letter-spacing: -0.5px;
+}
+.logo span { color: var(--muted); }
+.tagline {
+  font-size: 12px;
+  color: var(--muted);
+  border-left: 1px solid var(--border2);
+  padding-left: 16px;
+  margin-left: 4px;
+}
+
+/* ── layout ── */
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 24px 80px;
+}
+
+/* ── form card ── */
+.form-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 28px;
+  margin-bottom: 40px;
+}
+
+.form-row { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+
+.field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 180px; }
+.field label {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.field input {
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color 0.15s;
+  width: 100%;
+}
+.field input:focus { border-color: var(--green); }
+.field input::placeholder { color: var(--muted); }
+
+.url-row { display: flex; gap: 8px; align-items: flex-end; }
+.url-row .field { flex: 1; }
+
+.demo-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.demo-pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid var(--border2);
+  color: var(--muted);
+  cursor: pointer;
+  background: transparent;
+  transition: all 0.15s;
+}
+.demo-pill:hover { border-color: var(--green); color: var(--green); }
+.demo-pill.active { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+
+.run-btn {
+  background: var(--green);
+  color: #0a1a0f;
+  border: none;
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 24px;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s;
+  white-space: nowrap;
+  align-self: flex-end;
+}
+.run-btn:hover { opacity: 0.88; }
+.run-btn:active { transform: scale(0.97); }
+.run-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── status bar ── */
+.status {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  padding: 10px 0 0;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.status.running { color: var(--amber); }
+.status.error   { color: var(--red); }
+.status.done    { color: var(--green); }
+.dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── results ── */
+#results { display: none; }
+
+.section-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ── stat cards ── */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 36px;
+}
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+.stat-value {
+  font-family: var(--mono);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--green);
+  line-height: 1;
+  margin-bottom: 6px;
+}
+.stat-label {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ── bar charts ── */
+.chart-section { margin-bottom: 36px; }
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.bar-label {
+  width: 180px;
+  flex-shrink: 0;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar-label.file { width: 260px; font-size: 11px; color: var(--muted); }
+.bar-track {
+  flex: 1;
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.6s cubic-bezier(0.16,1,0.3,1);
+  width: 0%;
+}
+.bar-fill.green  { background: var(--green); }
+.bar-fill.amber  { background: var(--amber); }
+.bar-fill.red    { background: var(--red); }
+.bar-count {
+  width: 40px;
+  text-align: right;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ── velocity ── */
+.velocity-grid {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 80px;
+  margin-bottom: 8px;
+}
+.vel-col { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+.vel-bar {
+  width: 100%;
+  background: var(--green-dim);
+  border-radius: 3px 3px 0 0;
+  border-top: 2px solid var(--green);
+  transition: height 0.6s cubic-bezier(0.16,1,0.3,1);
+  min-height: 2px;
+}
+.vel-label { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+
+/* ── stale branches ── */
+.branch-list { display: flex; flex-direction: column; gap: 8px; }
+.branch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.branch-name { color: var(--text); }
+.branch-age { color: var(--muted); font-size: 11px; }
+.branch-age.old { color: var(--red); }
+
+.empty-state {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  padding: 16px;
+  border: 1px dashed var(--border2);
+  border-radius: 6px;
+  text-align: center;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">git<span>-</span>audit</div>
+  <div class="tagline">repo activity at a glance</div>
+</header>
+
+<main>
+  <div class="form-card">
+    <div style="margin-bottom:12px;">
+      <div class="section-title">quick demos</div>
+      <div class="demo-pills">
+        <button class="demo-pill" onclick="setDemo('click')">pallets/click</button>
+        <button class="demo-pill" onclick="setDemo('flask')">pallets/flask</button>
+        <button class="demo-pill" onclick="setDemo('rich')">textualize/rich</button>
+        <button class="demo-pill" onclick="setDemo('fastapi')">tiangolo/fastapi</button>
+      </div>
+    </div>
+
+    <div class="url-row">
+      <div class="field" style="flex:1">
+        <label>github repo url</label>
+        <input type="text" id="repo-url" placeholder="https://github.com/user/repo.git"/>
+      </div>
+      <button class="run-btn" id="run-btn" onclick="runAudit()">run audit →</button>
+    </div>
+
+    <div class="form-row" style="margin-top:14px;">
+      <div class="field">
+        <label>days back</label>
+        <input type="number" id="since" value="90" min="1" max="365"/>
+      </div>
+      <div class="field">
+        <label>top n results</label>
+        <input type="number" id="top" value="10" min="1" max="20"/>
+      </div>
+      <div class="field">
+        <label>filter by author</label>
+        <input type="text" id="author" placeholder="name or email"/>
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+  </div>
+
+  <div id="results">
+    <div class="stat-grid" id="stat-grid"></div>
+
+    <div class="chart-section">
+      <div class="section-title">commit velocity</div>
+      <div class="velocity-grid" id="velocity-chart"></div>
+    </div>
+
+    <div class="chart-section">
+      <div class="section-title">top authors</div>
+      <div id="authors-chart"></div>
+    </div>
+
+    <div class="chart-section">
+      <div class="section-title">file churn</div>
+      <div id="churn-chart"></div>
+    </div>
+
+    <div class="chart-section">
+      <div class="section-title">activity by weekday</div>
+      <div id="weekday-chart"></div>
+    </div>
+
+    <div class="chart-section">
+      <div class="section-title">stale branches</div>
+      <div id="stale-list"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+let activeDemo = null;
+
+function setDemo(name) {
+  activeDemo = name;
+  document.querySelectorAll('.demo-pill').forEach(p => p.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('repo-url').value = '';
+  document.getElementById('repo-url').placeholder = name + ' (demo)';
+}
+
+function setStatus(msg, type='') {
+  const el = document.getElementById('status');
+  const dot = type === 'running' ? '<span class="dot"></span>' : '';
+  el.innerHTML = dot + msg;
+  el.className = 'status ' + type;
+}
+
+function bar(value, max, type='green') {
+  const pct = max > 0 ? Math.round(value / max * 100) : 0;
+  return `<div class="bar-track"><div class="bar-fill ${type}" style="width:${pct}%"></div></div>`;
+}
+
+function churnColor(value, max) {
+  const r = value / max;
+  return r >= 0.7 ? 'red' : r >= 0.3 ? 'amber' : 'green';
+}
+
+function render(data) {
+  const meta = data.meta;
+  const authors = data.authors;
+  const churn = data.file_churn;
+  const weekdays = data.activity_by_weekday;
+  const stale = data.stale_branches;
+  const velocity = data.commit_velocity;
+  const totalCommits = data.commit_count;
+  const mergeCount = data.merge_count || 0;
+
+  // stat cards
+  document.getElementById('stat-grid').innerHTML = [
+    { v: totalCommits,          l: 'total commits' },
+    { v: Object.keys(authors).length, l: 'authors' },
+    { v: meta.since_days + 'd', l: 'period analyzed' },
+    { v: Object.keys(churn).length, l: 'files touched' },
+    { v: stale.length,          l: 'stale branches' },
+  ].map(s => `
+    <div class="stat-card">
+      <div class="stat-value">${s.v}</div>
+      <div class="stat-label">${s.l}</div>
+    </div>`).join('');
+
+  // velocity
+  const maxVel = Math.max(...velocity.map(w => w.commits), 1);
+  document.getElementById('velocity-chart').innerHTML = velocity.slice(-16).map(w => `
+    <div class="vel-col">
+      <div class="vel-bar" style="height:${Math.round(w.commits/maxVel*68)}px" title="${w.commits} commits"></div>
+      <div class="vel-label">${w.week_label}</div>
+    </div>`).join('');
+
+  // authors
+  const sortedAuthors = Object.entries(authors).sort((a,b) => b[1].commits - a[1].commits).slice(0,10);
+  const maxA = sortedAuthors[0]?.[1].commits || 1;
+  document.getElementById('authors-chart').innerHTML = sortedAuthors.map(([name, s]) => `
+    <div class="bar-row">
+      <div class="bar-label">${name}</div>
+      ${bar(s.commits, maxA, 'amber')}
+      <div class="bar-count">${s.commits}</div>
+    </div>`).join('');
+
+  // churn
+  const sortedChurn = Object.entries(churn).sort((a,b) => b[1]-a[1]).slice(0,10);
+  const maxC = sortedChurn[0]?.[1] || 1;
+  document.getElementById('churn-chart').innerHTML = sortedChurn.map(([file, n]) => {
+    const short = file.length > 48 ? '…' + file.slice(-47) : file;
+    return `<div class="bar-row">
+      <div class="bar-label file">${short}</div>
+      ${bar(n, maxC, churnColor(n, maxC))}
+      <div class="bar-count">${n}x</div>
+    </div>`;
+  }).join('');
+
+  // weekday
+  const maxW = Math.max(...Object.values(weekdays), 1);
+  document.getElementById('weekday-chart').innerHTML = Object.entries(weekdays).map(([day, n]) => `
+    <div class="bar-row">
+      <div class="bar-label" style="width:40px">${day}</div>
+      ${bar(n, maxW, 'green')}
+      <div class="bar-count">${n}</div>
+    </div>`).join('');
+
+  // stale
+  const staleEl = document.getElementById('stale-list');
+  if (stale.length === 0) {
+    staleEl.innerHTML = '<div class="empty-state">no stale branches — repo is clean</div>';
+  } else {
+    staleEl.innerHTML = '<div class="branch-list">' + stale.slice(0,10).map(b => `
+      <div class="branch-row">
+        <span class="branch-name">${b.branch}</span>
+        <span class="branch-age ${b.last_commit_days_ago > 180 ? 'old' : ''}">${b.last_commit_days_ago} days ago</span>
+      </div>`).join('') + '</div>';
+  }
+
+  document.getElementById('results').style.display = 'block';
+
+  // animate bars after paint
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.bar-fill').forEach(el => {
+      const w = el.style.width;
+      el.style.width = '0%';
+      requestAnimationFrame(() => { el.style.width = w; });
+    });
+  });
+}
+
+async function runAudit() {
+  const repoUrl = activeDemo || document.getElementById('repo-url').value.trim();
+  if (!repoUrl) { setStatus('enter a repo url or pick a demo', 'error'); return; }
+
+  const since  = document.getElementById('since').value;
+  const top    = document.getElementById('top').value;
+  const author = document.getElementById('author').value.trim();
+
+  document.getElementById('run-btn').disabled = true;
+  document.getElementById('results').style.display = 'none';
+  setStatus('cloning repo and analyzing…', 'running');
+
+  try {
+    const res = await fetch('/api/audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ repo_url: repoUrl, since, top, author })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      setStatus(data.error || 'something went wrong', 'error');
+    } else {
+      setStatus(`done — ${data.commit_count} commits analyzed`, 'done');
+      render(data);
+    }
+  } catch(e) {
+    setStatus('network error: ' + e.message, 'error');
+  } finally {
+    document.getElementById('run-btn').disabled = false;
+  }
+}
+
+document.getElementById('repo-url').addEventListener('keydown', e => {
+  if (e.key === 'Enter') runAudit();
+  activeDemo = null;
+  document.querySelectorAll('.demo-pill').forEach(p => p.classList.remove('active'));
+});
+</script>
+</body>
+</html>
